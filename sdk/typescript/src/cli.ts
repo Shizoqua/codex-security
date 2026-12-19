@@ -3628,6 +3628,21 @@ export async function main(
       return await history(async () => {
         const requestedRepository =
           scan || allRepositories ? undefined : await repositoryPath();
+        // An empty repository list still says when the checkout has no saved scan.
+        const noSavedScan = async (count: number) =>
+          requestedRepository !== undefined &&
+          count === 0 &&
+          useInteractiveHistory(format) &&
+          scanList.parse(
+            (
+              await dependencies.runWorkbench(
+                workbenchArgs("list-scans", {
+                  repository: requestedRepository,
+                  limit: "1",
+                }),
+              )
+            )["scans"],
+          ).length === 0;
         // Keep the existing complete, unpaginated repository view for scripts and terminals.
         if (
           requestedRepository === undefined ||
@@ -3664,6 +3679,11 @@ export async function main(
             },
             "findings",
             format,
+            {
+              missingRepositoryHistory: await noSavedScan(
+                page["findings"].length,
+              ),
+            },
           );
         }
         const findings = await listRepositoryFindings(
@@ -3677,23 +3697,12 @@ export async function main(
             "Repository findings are unavailable for the requested checkout.",
           );
         }
-        let missingRepositoryHistory = false;
-        if (findings.length === 0 && useInteractiveHistory(format)) {
-          const saved = await dependencies.runWorkbench(
-            workbenchArgs("list-scans", {
-              repository: requestedRepository,
-              limit: "1",
-            }),
-          );
-          missingRepositoryHistory =
-            scanList.parse(saved["scans"]).length === 0;
-        }
         return presentHistory(
           { repository: requestedRepository, findings },
           "findings",
           format,
           {
-            missingRepositoryHistory,
+            missingRepositoryHistory: await noSavedScan(findings.length),
           },
         );
       });

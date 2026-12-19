@@ -301,9 +301,21 @@ describe("CLI workbench", () => {
       const json = captureCli(main, "stdout");
       expect(await json.run(["findings", "list", "--json"], deps)).toBe(0);
       expect(JSON.parse(json.text())).toEqual({ repository, findings: [] });
-      expect(historyQueries).toEqual([
-        ["list-scans", "--repository", repository, "--limit", "1"],
-      ]);
+      const filtered = captureCli(main, "stdout", true);
+      expect(
+        await filtered.run(["findings", "list", "--severity", "high"], deps),
+      ).toBe(0);
+      if (scanned) expect(filtered.text()).not.toContain("No saved scan for");
+      else expect(filtered.text()).toContain(`No saved scan for ${repository}`);
+      expect(historyQueries).toEqual(
+        Array(2).fill([
+          "list-scans",
+          "--repository",
+          repository,
+          "--limit",
+          "1",
+        ]),
+      );
     },
   );
   test.each([
